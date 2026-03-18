@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Roomba Math! 🤖</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Trebuchet MS', Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            overflow-x: hidden;
+            background: #efefef;
+        }
+
+        /* Floor tile pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(200,200,200,0.6) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(200,200,200,0.6) 1px, transparent 1px);
+            background-size: 48px 48px;
+            background-color: #f2f2f2;
+            z-index: -1;
+        }
+
+        /* Baseboard at top */
+        .baseboard {
+            width: 100%;
+            height: 10px;
+            background: linear-gradient(180deg, #b0b0b0 0%, #d0d0d0 100%);
+            border-bottom: 3px solid #999;
+            flex-shrink: 0;
+        }
+
+        /* Header */
+        .header {
+            width: 100%;
+            max-width: 640px;
+            padding: 14px 20px 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: 900;
+            color: #2c2c2c;
+            letter-spacing: -0.5px;
+        }
+
+        .score-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: white;
+            border-radius: 22px;
+            padding: 7px 16px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+            font-size: 22px;
+            font-weight: 900;
+            color: #333;
+        }
+
+        .score-badge .denom {
+            font-size: 15px;
+            color: #aaa;
+            font-weight: bold;
+        }
+
+        /* Main game */
+        .game {
+            width: 100%;
+            max-width: 640px;
+            padding: 0 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        /* Progress */
+        .progress-track {
+            width: 100%;
+            height: 13px;
+            background: #ddd;
+            border-radius: 7px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00cc88, #00ffaa);
+            border-radius: 7px;
+            transition: width 0.5s ease;
+            box-shadow: 0 0 8px rgba(0,220,140,0.5);
+        }
+
+        .q-counter {
+            text-align: center;
+            font-size: 14px;
+            color: #888;
+            font-weight: bold;
+            letter-spacing: 0.3px;
+        }
+
+        /* Scene */
+        .scene {
+            background: white;
+            border: 3px solid #d8d8d8;
+            border-radius: 22px;
+            min-height: 195px;
+            padding: 14px 12px 18px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Subtle floor line inside scene */
+        .scene::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 5px;
+            background: #e8e8e8;
+        }
+
+        .roomba-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .roomba-name {
+            font-size: 13px;
+            font-weight: bold;
+            color: #777;
+            background: #f4f4f4;
+            border-radius: 10px;
+            padding: 2px 10px;
+        }
+
+        .bunny-rack {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 3px;
+            max-width: 135px;
+            min-height: 28px;
+            align-items: center;
+        }
+
+        .op-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding-bottom: 48px;
+        }
+
+        .op-sign {
+            font-size: 52px;
+            font-weight: 900;
+            color: #3a3a3a;
+            line-height: 1;
+        }
+
+        .op-sign.minus { color: #e74c3c; }
+
+        .dock-label {
+            font-size: 11px;
+            color: #aaa;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Question */
+        .question {
+            background: #2c2c2c;
+            color: white;
+            border-radius: 18px;
+            padding: 14px 20px;
+            font-size: 19px;
+            font-weight: bold;
+            text-align: center;
+            line-height: 1.45;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+        }
+
+        .question strong { color: #00ff99; }
+
+        /* Answer buttons */
+        .answer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 11px;
+        }
+
+        .answer-btn {
+            border: none;
+            border-radius: 18px;
+            font-size: 42px;
+            font-weight: 900;
+            color: white;
+            cursor: pointer;
+            height: 88px;
+            position: relative;
+            top: 0;
+            transition: top 0.1s, box-shadow 0.1s, filter 0.1s;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .answer-btn:active { top: 6px; }
+
+        .answer-btn.shake { animation: shake 0.42s ease; }
+        .answer-btn.flash { animation: flash 0.4s ease; }
+
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            20%  { transform: translateX(-9px); }
+            40%  { transform: translateX(9px); }
+            60%  { transform: translateX(-6px); }
+            80%  { transform: translateX(6px); }
+        }
+
+        @keyframes flash {
+            0%   { filter: brightness(1); }
+            40%  { filter: brightness(1.5); }
+            100% { filter: brightness(1); }
+        }
+
+        /* Roomba animations */
+        @keyframes patrol {
+            0%   { transform: translateX(0px) rotate(0deg); }
+            25%  { transform: translateX(7px) rotate(2.5deg); }
+            75%  { transform: translateX(-7px) rotate(-2.5deg); }
+            100% { transform: translateX(0px) rotate(0deg); }
+        }
+
+        @keyframes happySpin {
+            0%   { transform: rotate(0deg) scale(1); }
+            35%  { transform: rotate(210deg) scale(1.18); }
+            65%  { transform: rotate(330deg) scale(1.1); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+
+        @keyframes bump {
+            0%   { transform: translateX(0px); }
+            15%  { transform: translateX(18px); }
+            35%  { transform: translateX(-13px); }
+            55%  { transform: translateX(8px); }
+            75%  { transform: translateX(-4px); }
+            100% { transform: translateX(0px); }
+        }
+
+        .r-patrol { animation: patrol 3.2s ease-in-out infinite; }
+        .r-happy  { animation: happySpin 0.65s ease-out forwards !important; }
+        .r-bump   { animation: bump 0.5s ease-out forwards !important; }
+
+        /* Celebration */
+        #celebration {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 16, 36, 0.93);
+            z-index: 200;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            text-align: center;
+            padding: 30px;
+        }
+
+        #celebration.active { display: flex; }
+
+        .cel-bot  { font-size: 88px; animation: bop 0.6s ease-in-out infinite alternate; }
+        .cel-h1   { font-size: 48px; font-weight: 900; color: #fff; line-height: 1.1; text-shadow: 0 0 30px rgba(0,255,150,0.6); }
+        .cel-h2   { font-size: 32px; font-weight: 900; color: #00ff99; }
+        .cel-sub  { font-size: 20px; color: #aaa; }
+
+        @keyframes bop {
+            from { transform: translateY(-10px) rotate(-6deg); }
+            to   { transform: translateY(10px) rotate(6deg); }
+        }
+
+        .play-again {
+            background: #00cc88;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            padding: 18px 44px;
+            font-size: 26px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #008855;
+            margin-top: 8px;
+            transition: top 0.1s, box-shadow 0.1s;
+            position: relative;
+            top: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .play-again:active { top: 7px; box-shadow: none; }
+
+        /* Confetti */
+        .confetti-bit {
+            position: fixed;
+            z-index: 300;
+            pointer-events: none;
+            top: -20px;
+            border-radius: 3px;
+            animation: cffall linear forwards;
+        }
+
+        @keyframes cffall {
+            to { transform: translateY(110vh) rotate(780deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="baseboard"></div>
+
+<div class="header">
+    <div class="title">🤖 Roomba Math!</div>
+    <div class="score-badge">
+        <span>⭐</span>
+        <span id="scoreNum">0</span>
+        <span class="denom">/ 10</span>
+    </div>
+</div>
+
+<div class="game">
+    <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="q-counter" id="qCounter">Question 1 of 10</div>
+
+    <div class="scene" id="scene"></div>
+
+    <div class="question" id="question"></div>
+
+    <div class="answer-grid" id="answerGrid"></div>
+</div>
+
+<div id="celebration">
+    <div class="cel-bot">🤖</div>
+    <div class="cel-h1">Amazing, Alan!</div>
+    <div class="cel-h2">All rooms clean! ✨</div>
+    <div class="cel-sub" id="celScore">You got 10 out of 10! 🌟</div>
+    <button class="play-again" onclick="startGame()">Play Again! 🤖</button>
+</div>
+
+<script>
+// ── Audio ─────────────────────────────────────────────────────────────────────
+
+const ac = new (window.AudioContext || window.webkitAudioContext)();
+
+function tone(freq, type, t0, dur, vol = 0.28) {
+    const osc = ac.createOscillator();
+    const g   = ac.createGain();
+    osc.connect(g); g.connect(ac.destination);
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+
+function playSuccess() {
+    // C–E–G–C major arpeggio: "clean complete" chime
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 'sine', ac.currentTime + i * 0.1, 0.2));
+}
+
+function playWrong() {
+    tone(190, 'sawtooth', ac.currentTime,       0.18, 0.15);
+    tone(150, 'sawtooth', ac.currentTime + 0.1, 0.18, 0.12);
+}
+
+function playCelebration() {
+    [523, 659, 784, 1047, 880, 1047, 1319, 1568]
+        .forEach((f, i) => tone(f, 'sine', ac.currentTime + i * 0.13, 0.22, 0.28));
+}
+
+// ── SVG helpers ───────────────────────────────────────────────────────────────
+
+function roombaSVG(id) {
+    return `<svg id="r-${id}" class="r-patrol"
+        viewBox="0 0 110 110" width="112" height="112"
+        xmlns="http://www.w3.org/2000/svg">
+      <!-- shadow -->
+      <ellipse cx="55" cy="105" rx="38" ry="5" fill="rgba(0,0,0,0.18)"/>
+      <!-- main body -->
+      <circle cx="55" cy="54" r="47" fill="#3a3a3a"/>
+      <!-- subtle top highlight -->
+      <ellipse cx="40" cy="34" rx="17" ry="10"
+               fill="rgba(255,255,255,0.07)" transform="rotate(-25,40,34)"/>
+      <!-- top panel -->
+      <circle cx="55" cy="49" r="27" fill="#2d2d2d"/>
+      <!-- bumper arc -->
+      <path d="M 13 76 Q 55 95 97 76"
+            stroke="#595959" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <!-- inner bumper detail -->
+      <path d="M 17 78 Q 55 93 93 78"
+            stroke="#4a4a4a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <!-- LEFT eye -->
+      <circle cx="42" cy="41" r="9" fill="#009933"/>
+      <circle cx="42" cy="41" r="6" fill="#00cc44"/>
+      <circle cx="42" cy="41" r="3.5" fill="#00ff66"/>
+      <circle cx="40" cy="39" r="1.5" fill="rgba(255,255,255,0.75)"/>
+      <!-- RIGHT eye -->
+      <circle cx="68" cy="41" r="9" fill="#009933"/>
+      <circle cx="68" cy="41" r="6" fill="#00cc44"/>
+      <circle cx="68" cy="41" r="3.5" fill="#00ff66"/>
+      <circle cx="66" cy="39" r="1.5" fill="rgba(255,255,255,0.75)"/>
+      <!-- center button ring -->
+      <circle cx="55" cy="60" r="10" fill="#484848"/>
+      <circle cx="55" cy="60" r="7"  fill="#3a3a3a"/>
+      <circle cx="55" cy="60" r="3.5" fill="#555"/>
+      <!-- small indicator lights row -->
+      <circle cx="46" cy="22" r="2.2" fill="#555"/>
+      <circle cx="55" cy="20" r="2.2" fill="#555"/>
+      <circle cx="64" cy="22" r="2.2" fill="#555"/>
+      <!-- left wheel -->
+      <rect x="4"  y="62" width="11" height="25" rx="5" fill="#1c1c1c"/>
+      <!-- right wheel -->
+      <rect x="95" y="62" width="11" height="25" rx="5" fill="#1c1c1c"/>
+    </svg>`;
+}
+
+function bunnieSVG(sz = 26) {
+    const grays = ['#a8a8a8','#b2b2b2','#c0c0c0','#969696','#b8b8b8'];
+    const c  = grays[Math.floor(Math.random() * grays.length)];
+    const cl = '#d4d4d4';
+    return `<svg viewBox="0 0 44 44" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="22" cy="27" r="13" fill="${c}"/>
+      <circle cx="14" cy="19" r="9"  fill="${c}"/>
+      <circle cx="30" cy="19" r="9"  fill="${c}"/>
+      <circle cx="22" cy="13" r="8"  fill="${cl}"/>
+      <circle cx="22" cy="11" r="5"  fill="${cl}"/>
+      <circle cx="17" cy="25" r="2"  fill="#3a3a3a"/>
+      <circle cx="27" cy="25" r="2"  fill="#3a3a3a"/>
+      <path d="M 19 29 Q 22 32 25 29" stroke="#3a3a3a" stroke-width="1.4"
+            fill="none" stroke-linecap="round"/>
+    </svg>`;
+}
+
+// ── Problem generation ────────────────────────────────────────────────────────
+
+function makeProblem() {
+    if (Math.random() < 0.55) {
+        // Addition: a + b = c, 2 ≤ c ≤ 9, a,b ≥ 1
+        const c = rnd(2, 9);
+        const a = rnd(1, c - 1);
+        return { op: '+', a, b: c - a, ans: c };
+    } else {
+        // Subtraction: a − b = c, 1 ≤ c, a ≤ 9
+        const c = rnd(1, 7);
+        const b = rnd(1, Math.min(4, 9 - c));
+        return { op: '-', a: c + b, b, ans: c };
+    }
+}
+
+function makeChoices(correct) {
+    const set = new Set([correct]);
+    let tries = 0;
+    while (set.size < 4 && tries < 60) {
+        tries++;
+        const d = rnd(1, 4) * (Math.random() < 0.5 ? 1 : -1);
+        const w = correct + d;
+        if (w >= 0 && w <= 13) set.add(w);
+    }
+    return shuffle([...set]);
+}
+
+function rnd(lo, hi) { return Math.floor(Math.random() * (hi - lo + 1)) + lo; }
+
+function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = rnd(0, i);
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// ── Button palette ────────────────────────────────────────────────────────────
+
+const PALETTE = [
+    { bg: '#4a90d9', sh: '#2a6099' },
+    { bg: '#9b59b6', sh: '#6c3483' },
+    { bg: '#e67e22', sh: '#a04000' },
+    { bg: '#27ae60', sh: '#1a7a42' },
+];
+
+// ── Game state ────────────────────────────────────────────────────────────────
+
+let score = 0, qNum = 0, locked = false, prob;
+
+function startGame() {
+    score = 0; qNum = 0; locked = false;
+    document.getElementById('celebration').classList.remove('active');
+    nextQ();
+}
+
+function nextQ() {
+    locked = false;
+    prob = makeProblem();
+    renderScene(prob);
+    renderQuestion(prob);
+    renderAnswers(prob);
+    updateHUD();
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+
+function renderScene(p) {
+    const scene = document.getElementById('scene');
+
+    if (p.op === '+') {
+        scene.innerHTML = `
+          <div class="roomba-unit">
+            ${roombaSVG('a')}
+            <div class="roomba-name">Roomba A</div>
+            <div class="bunny-rack">
+              ${Array(p.a).fill(0).map(() => bunnieSVG(24)).join('')}
+            </div>
+          </div>
+          <div class="op-col">
+            <div class="op-sign">+</div>
+          </div>
+          <div class="roomba-unit">
+            ${roombaSVG('b')}
+            <div class="roomba-name">Roomba B</div>
+            <div class="bunny-rack">
+              ${Array(p.b).fill(0).map(() => bunnieSVG(24)).join('')}
+            </div>
+          </div>`;
+    } else {
+        scene.innerHTML = `
+          <div class="roomba-unit">
+            ${roombaSVG('a')}
+            <div class="roomba-name">Roomba</div>
+            <div class="bunny-rack">
+              ${Array(p.a).fill(0).map(() => bunnieSVG(24)).join('')}
+            </div>
+          </div>
+          <div class="op-col">
+            <div class="op-sign minus">−</div>
+            <div class="bunny-rack" style="max-width:85px">
+              ${Array(p.b).fill(0).map(() => bunnieSVG(20)).join('')}
+            </div>
+            <div class="dock-label">into dock</div>
+          </div>`;
+    }
+}
+
+function renderQuestion(p) {
+    const q = document.getElementById('question');
+    if (p.op === '+') {
+        q.innerHTML =
+            `Roomba A found <strong>${p.a}</strong> 🐰 and Roomba B found <strong>${p.b}</strong> 🐰.<br>
+             How many dust bunnies <strong>total</strong>?`;
+    } else {
+        q.innerHTML =
+            `Roomba had <strong>${p.a}</strong> 🐰 dust bunnies.<br>
+             It emptied <strong>${p.b}</strong> into the dock. How many are <strong>left</strong>?`;
+    }
+}
+
+function renderAnswers(p) {
+    const grid    = document.getElementById('answerGrid');
+    const choices = makeChoices(p.ans);
+    grid.innerHTML = choices.map((num, i) => {
+        const { bg, sh } = PALETTE[i];
+        return `<button class="answer-btn"
+                  style="background:${bg};box-shadow:0 6px 0 ${sh}"
+                  onclick="check(${num},this)">${num}</button>`;
+    }).join('');
+}
+
+function updateHUD() {
+    document.getElementById('scoreNum').textContent   = score;
+    document.getElementById('qCounter').textContent   = `Question ${qNum + 1} of 10`;
+    document.getElementById('progressFill').style.width = `${(qNum / 10) * 100}%`;
+}
+
+// ── Interaction ───────────────────────────────────────────────────────────────
+
+function check(selected, btn) {
+    if (locked) return;
+    if (ac.state === 'suspended') ac.resume();
+
+    if (selected === prob.ans) {
+        locked = true;
+        score++;
+        qNum++;
+        updateHUD();
+        btn.classList.add('flash');
+        playSuccess();
+        animateRoombas('happy');
+        setTimeout(() => {
+            if (qNum >= 10) celebrate();
+            else nextQ();
+        }, 750);
+    } else {
+        playWrong();
+        btn.classList.add('shake');
+        animateRoombas('bump');
+        setTimeout(() => btn.classList.remove('shake'), 450);
+    }
+}
+
+function animateRoombas(type) {
+    document.querySelectorAll('svg[id^="r-"]').forEach(r => {
+        r.classList.remove('r-patrol', 'r-happy', 'r-bump');
+        void r.offsetWidth; // force reflow to restart animation
+        r.classList.add(`r-${type}`);
+        if (type !== 'patrol') {
+            setTimeout(() => {
+                r.classList.remove(`r-${type}`);
+                r.classList.add('r-patrol');
+            }, 720);
+        }
+    });
+}
+
+// ── Celebration ───────────────────────────────────────────────────────────────
+
+function celebrate() {
+    playCelebration();
+    document.getElementById('celScore').textContent = `You got ${score} out of 10! 🌟`;
+    document.getElementById('celebration').classList.add('active');
+    spawnConfetti();
+}
+
+function spawnConfetti() {
+    const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff6bff','#00ffcc','#ffaa00'];
+    for (let i = 0; i < 75; i++) {
+        setTimeout(() => {
+            const el = document.createElement('div');
+            el.className = 'confetti-bit';
+            el.style.left   = (Math.random() * 100) + 'vw';
+            const sz = rnd(7, 15);
+            el.style.width  = sz + 'px';
+            el.style.height = sz + 'px';
+            el.style.background = colors[rnd(0, colors.length - 1)];
+            el.style.animationDuration = (Math.random() * 2.5 + 1.5) + 's';
+            el.style.animationDelay   = (Math.random() * 0.6) + 's';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 5000);
+        }, i * 22);
+    }
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+
+startGame();
+</script>
+</body>
+</html>
